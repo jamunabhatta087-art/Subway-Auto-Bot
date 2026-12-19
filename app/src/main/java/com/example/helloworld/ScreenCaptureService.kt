@@ -110,9 +110,18 @@ class ScreenCaptureService : Service() {
         )
 
         reader?.setOnImageAvailableListener({ source ->
-            val image = source.acquireLatestImage()
-            image?.close()
-        }, handler)
+    val image = source.acquireLatestImage()
+
+    if (image != null) {
+        try {
+            GameVision.analyze(image)
+        } catch (e: Exception) {
+            GameVision.lastReport = "Detection error: ${e.message}"
+        } finally {
+            image.close()
+        }
+    }
+}, handler)
         projection?.registerCallback(
     object : MediaProjection.Callback() {
         override fun onStop() {
