@@ -11,7 +11,8 @@ object GameDecisionEngine {
     private var currentLane = 1
     private var lastMoveTime = 0L
 
-    private const val DANGER_THRESHOLD = 0.025f
+    private const val DANGER_THRESHOLD = 0.04f
+    private const val MID_DANGER_THRESHOLD = 0.025f
     private const val COOLDOWN_MS = 1000L
 
     @Synchronized
@@ -23,32 +24,42 @@ object GameDecisionEngine {
             return BotMove.NONE
         }
 
-        val lanes = frame.lanes
-
-        if (lanes.size != 3) return BotMove.NONE
-
-        val current = lanes[currentLane]
-
-        // Avoid a lane with a strong near-screen red signal.
-        if (current.redNear > DANGER_THRESHOLD) {
-
-            val candidates = (0..2)
-                .filter { it != currentLane }
-                .filter { lanes[it].redNear <= DANGER_THRESHOLD }
-
-            if (candidates.isEmpty()) return BotMove.NONE
-
-            val safest = candidates.minByOrNull {
-                lanes[it].redNear
-            } ?: return BotMove.NONE
-
-            currentLane = safest
-            lastMoveTime = now
-
-            return if (safest < 1) BotMove.LEFT else BotMove.RIGHT
+        if (frame.lanes.size != 3) {
+            return BotMove.NONE
         }
 
-        return BotMove.NONE
+        val current = frame.lanes[currentLane]
+
+        val danger =
+            current.redNear > DANGER_THRESHOLD ||
+            current.redMid > MID_DANGER_THRESHOLD
+
+        if (!danger) return BotMove.NONE
+
+        // Only consider adjacent lanes.
+        val candidates = listOf(currentLane - 1, currentLane + 1)
+            .filter { it in 0..2 }
+            .filter {
+                frame.lanes[it].redNear <= DANGER_THRESHOLD &&
+                frame.lanes[it].redMid <= MID_DANGER_THRESHOLD
+            }
+
+        if (candidates.isEmpty()) return BotMove.NONE
+
+        val safest = candidates.minByOrNull {
+            frame.lanes[it].redNear + frame.lanes[it].redMid
+        } ?: return BotMove.NONE
+
+        currentLane = safest
+        lastMoveTime = now
+
+        return if (safest < currentLane + 1 && safest == 0) {
+            BotMove.LEFT
+        } else if (safest > 0) {
+            BotMove.RIGHT
+        } else {
+            BotMove.NONE
+        }
     }
 
     @Synchronized
