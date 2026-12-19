@@ -2,6 +2,8 @@ package com.example.helloworld
 
 import android.app.Activity
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.content.Intent
 import android.provider.Settings
 import android.media.projection.MediaProjectionManager
@@ -14,6 +16,17 @@ import android.widget.*
 class MainActivity : Activity() {
 
     private val captureRequest = 1001
+    private lateinit var status: TextView
+    private lateinit var detection: TextView
+
+    private val handler = Handler(Looper.getMainLooper())
+
+    private val updateDisplay = object : Runnable {
+        override fun run() {
+            detection.text = GameVision.lastReport
+            handler.postDelayed(this, 500)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -32,10 +45,17 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
         }
 
-        val status = TextView(this).apply {
+        status = TextView(this).apply {
             text = "BOT: READY"
             textSize = 18f
             setTextColor(Color.GREEN)
+            gravity = Gravity.CENTER
+        }
+
+        detection = TextView(this).apply {
+            text = "Waiting for screen capture"
+            textSize = 16f
+            setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
         }
 
@@ -49,6 +69,7 @@ class MainActivity : Activity() {
 
         layout.addView(title)
         layout.addView(status)
+        layout.addView(detection)
 
         addButton("ENABLE ACCESSIBILITY") {
             startActivity(
@@ -71,41 +92,30 @@ class MainActivity : Activity() {
             stopService(
                 Intent(this, ScreenCaptureService::class.java)
             )
-            status.text = "SCREEN CAPTURE STOPPED"
+            status.text = "CAPTURE STOPPED"
             status.setTextColor(Color.LTGRAY)
         }
 
         addButton("TEST SWIPE LEFT") {
-            testGesture(status) {
-                it.swipeLeft()
-            }
+            testGesture { it.swipeLeft() }
         }
 
         addButton("TEST SWIPE RIGHT") {
-            testGesture(status) {
-                it.swipeRight()
-            }
+            testGesture { it.swipeRight() }
         }
 
         addButton("TEST JUMP") {
-            testGesture(status) {
-                it.jump()
-            }
+            testGesture { it.jump() }
         }
 
         addButton("TEST SLIDE") {
-            testGesture(status) {
-                it.slide()
-            }
+            testGesture { it.slide() }
         }
 
         setContentView(layout)
     }
 
-    private fun testGesture(
-        status: TextView,
-        action: (BotAccessibilityService) -> Unit
-    ) {
+    private fun testGesture(action: (BotAccessibilityService) -> Unit) {
         val service = BotAccessibilityService.instance
 
         if (service == null) {
@@ -118,7 +128,7 @@ class MainActivity : Activity() {
         }
     }
 
-    @Deprecated("Uses the screen capture permission result")
+    @Deprecated("Uses screen capture permission result")
     override fun onActivityResult(
         requestCode: Int,
         resultCode: Int,
@@ -143,6 +153,18 @@ class MainActivity : Activity() {
             } else {
                 startService(serviceIntent)
             }
+
+            status.text = "SCREEN CAPTURE ACTIVE"
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        handler.post(updateDisplay)
+    }
+
+    override fun onPause() {
+        handler.removeCallbacks(updateDisplay)
+        super.onPause()
     }
 }
