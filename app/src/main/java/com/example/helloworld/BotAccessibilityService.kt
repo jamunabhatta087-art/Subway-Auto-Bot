@@ -1,4 +1,3 @@
-
 package com.example.helloworld
 
 import android.accessibilityservice.AccessibilityService
@@ -17,61 +16,54 @@ class BotAccessibilityService : AccessibilityService() {
         instance = this
     }
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        // We'll add game detection later.
-    }
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
 
-    override fun onInterrupt() {
-    }
+    override fun onInterrupt() {}
 
     override fun onDestroy() {
         instance = null
         super.onDestroy()
     }
 
-    fun swipe(
-        startX: Float,
-        startY: Float,
-        endX: Float,
-        endY: Float
-    ) {
+    fun swipe(x1: Float, y1: Float, x2: Float, y2: Float) {
         val path = Path().apply {
-            moveTo(startX, startY)
-            lineTo(endX, endY)
+            moveTo(x1, y1)
+            lineTo(x2, y2)
         }
 
         val gesture = GestureDescription.Builder()
             .addStroke(
-                GestureDescription.StrokeDescription(
-                    path, 0, 250
-                )
+                GestureDescription.StrokeDescription(path, 0, 250)
             )
             .build()
 
         dispatchGesture(gesture, null, null)
     }
 
+    private fun dimensions(): Pair<Float, Float> {
+        return Pair(
+            resources.displayMetrics.widthPixels.toFloat(),
+            resources.displayMetrics.heightPixels.toFloat()
+        )
+    }
+
     fun swipeLeft() {
-        val w = resources.displayMetrics.widthPixels.toFloat()
-        val h = resources.displayMetrics.heightPixels.toFloat()
-        swipe(w * 0.75f, h * 0.5f, w * 0.25f, h * 0.5f)
+        val (w, h) = dimensions()
+        swipe(w * .75f, h * .5f, w * .25f, h * .5f)
     }
 
     fun swipeRight() {
-        val w = resources.displayMetrics.widthPixels.toFloat()
-        val h = resources.displayMetrics.heightPixels.toFloat()
-        swipe(w * 0.25f, h * 0.5f, w * 0.75f, h * 0.5f)
+        val (w, h) = dimensions()
+        swipe(w * .25f, h * .5f, w * .75f, h * .5f)
     }
 
-    fun swipeUp() {
-        val w = resources.displayMetrics.widthPixels.toFloat()
-        val h = resources.displayMetrics.heightPixels.toFloat()
-        swipe(w * 0.5f, h * 0.75f, w * 0.5f, h * 0.3f)
+    fun jump() {
+        val (w, h) = dimensions()
+        swipe(w * .5f, h * .75f, w * .5f, h * .3f)
     }
 
-    fun swipeDown() {
-        val w = resources.displayMetrics.widthPixels.toFloat()
-        val h = resources.displayMetrics.heightPixels.toFloat()
-        swipe(w * 0.5f, h * 0.3f, w * 0.5f, h * 0.75f)
+    fun slide() {
+        val (w, h) = dimensions()
+        swipe(w * .5f, h * .3f, w * .5f, h * .75f)
     }
 }
