@@ -1,15 +1,19 @@
-
 package com.example.helloworld
 
 import android.app.Activity
 import android.os.Bundle
+import android.content.Intent
+import android.provider.Settings
+import android.media.projection.MediaProjectionManager
+import android.content.Context
+import android.os.Build
 import android.graphics.Color
 import android.view.Gravity
 import android.widget.*
 
 class MainActivity : Activity() {
 
-    private lateinit var status: TextView
+    private val captureRequest = 1001
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -17,7 +21,7 @@ class MainActivity : Activity() {
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(30, 30, 30, 30)
+            setPadding(25, 30, 25, 30)
             setBackgroundColor(Color.rgb(18, 20, 30))
         }
 
@@ -28,44 +32,117 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
         }
 
-        status = TextView(this).apply {
-            text = "BOT: STOPPED"
-            textSize = 20f
-            setTextColor(Color.LTGRAY)
+        val status = TextView(this).apply {
+            text = "BOT: READY"
+            textSize = 18f
+            setTextColor(Color.GREEN)
             gravity = Gravity.CENTER
         }
 
-        val start = Button(this).apply {
-            text = "START AUTO"
-        }
-
-        val stop = Button(this).apply {
-            text = "STOP BOT"
-        }
-
-        val description = TextView(this).apply {
-            text = "Automatic Coin Collection\nObstacle Detection\nTrain Avoidance"
-            textSize = 16f
-            setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
+        fun addButton(label: String, action: () -> Unit) {
+            val button = Button(this).apply {
+                text = label
+                setOnClickListener { action() }
+            }
+            layout.addView(button)
         }
 
         layout.addView(title)
         layout.addView(status)
-        layout.addView(start)
-        layout.addView(stop)
-        layout.addView(description)
 
-        setContentView(layout)
-
-        start.setOnClickListener {
-            status.text = "BOT: READY"
-            status.setTextColor(Color.GREEN)
+        addButton("ENABLE ACCESSIBILITY") {
+            startActivity(
+                Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+            )
         }
 
-        stop.setOnClickListener {
-            status.text = "BOT: STOPPED"
+        addButton("START SCREEN CAPTURE") {
+            val manager = getSystemService(
+                Context.MEDIA_PROJECTION_SERVICE
+            ) as MediaProjectionManager
+
+            startActivityForResult(
+                manager.createScreenCaptureIntent(),
+                captureRequest
+            )
+        }
+
+        addButton("STOP SCREEN CAPTURE") {
+            stopService(
+                Intent(this, ScreenCaptureService::class.java)
+            )
+            status.text = "SCREEN CAPTURE STOPPED"
             status.setTextColor(Color.LTGRAY)
+        }
+
+        addButton("TEST SWIPE LEFT") {
+            testGesture(status) {
+                it.swipeLeft()
+            }
+        }
+
+        addButton("TEST SWIPE RIGHT") {
+            testGesture(status) {
+                it.swipeRight()
+            }
+        }
+
+        addButton("TEST JUMP") {
+            testGesture(status) {
+                it.jump()
+            }
+        }
+
+        addButton("TEST SLIDE") {
+            testGesture(status) {
+                it.slide()
+            }
+        }
+
+        setContentView(layout)
+    }
+
+    private fun testGesture(
+        status: TextView,
+        action: (BotAccessibilityService) -> Unit
+    ) {
+        val service = BotAccessibilityService.instance
+
+        if (service == null) {
+            status.text = "ENABLE ACCESSIBILITY FIRST"
+            status.setTextColor(Color.RED)
+        } else {
+            action(service)
+            status.text = "GESTURE SENT"
+            status.setTextColor(Color.GREEN)
+        }
+    }
+
+    @Deprecated("Uses the screen capture permission result")
+    override fun onActivityResult(
+        requestCode: Int,
+        resultCode: Int,
+        data: Intent?
+    ) {
+        super.onActivityResult(requestCode, resultCode, data)
+
+        if (requestCode == captureRequest &&
+            resultCode == RESULT_OK &&
+            data != null
+        ) {
+            val serviceIntent = Intent(
+                this,
+                ScreenCaptureService::class.java
+            ).apply {
+                putExtra("resultCode", resultCode)
+                putExtra("data", data)
+            }
+
+            if (Build.VERSION.SDK_INT >= 26) {
+                startForegroundService(serviceIntent)
+            } else {
+                startService(serviceIntent)
+            }
         }
     }
 }
