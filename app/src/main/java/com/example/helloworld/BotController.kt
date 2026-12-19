@@ -15,11 +15,21 @@ object BotController {
 
     private val loop = object : Runnable {
         override fun run() {
-
             if (!running) return
 
-            val frame = GameVision.latest
-            val move = GameDecisionEngine.decide(frame)
+            if (BotAccessibilityService.instance == null) {
+                stop()
+                lastAction = "ACCESSIBILITY DISCONNECTED"
+                return
+            }
+
+            if (GameVision.lastReport == "Waiting for game screen") {
+                lastAction = "WAITING FOR SCREEN"
+                handler.postDelayed(this, 500)
+                return
+            }
+
+            val move = GameDecisionEngine.decide(GameVision.latest)
 
             when (move) {
                 BotMove.LEFT -> {
@@ -32,9 +42,7 @@ object BotController {
                     lastAction = "MOVING RIGHT"
                 }
 
-                BotMove.NONE -> {
-                    lastAction = "SCANNING"
-                }
+                BotMove.NONE -> lastAction = "SCANNING"
             }
 
             handler.postDelayed(this, 250)
@@ -45,7 +53,7 @@ object BotController {
         if (running) return
 
         if (BotAccessibilityService.instance == null) {
-            lastAction = "ACCESSIBILITY NOT ENABLED"
+            lastAction = "ENABLE ACCESSIBILITY FIRST"
             return
         }
 
