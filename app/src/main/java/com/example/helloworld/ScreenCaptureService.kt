@@ -113,6 +113,14 @@ class ScreenCaptureService : Service() {
             val image = source.acquireLatestImage()
             image?.close()
         }, handler)
+        projection?.registerCallback(
+    object : MediaProjection.Callback() {
+        override fun onStop() {
+            stopSelf()
+        }
+    },
+    handler
+)
 
         display = projection?.createVirtualDisplay(
             "SubwayBotDisplay",
