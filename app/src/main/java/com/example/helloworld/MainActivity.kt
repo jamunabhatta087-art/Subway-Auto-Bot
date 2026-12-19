@@ -1,17 +1,20 @@
 package com.example.helloworld
-import android.net.Uri
+
 import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.graphics.Color
+import android.media.projection.MediaProjectionManager
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.content.Intent
 import android.provider.Settings
-import android.media.projection.MediaProjectionManager
-import android.content.Context
-import android.os.Build
-import android.graphics.Color
 import android.view.Gravity
-import android.widget.*
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.TextView
 
 class MainActivity : Activity() {
 
@@ -21,8 +24,9 @@ class MainActivity : Activity() {
 
     private val handler = Handler(Looper.getMainLooper())
 
-    private val updateDisplay = object : Runnable {
+    private val updater = object : Runnable {
         override fun run() {
+            status.text = BotController.lastAction
             detection.text = GameVision.lastReport
             handler.postDelayed(this, 500)
         }
@@ -34,19 +38,19 @@ class MainActivity : Activity() {
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(25, 30, 25, 30)
+            setPadding(24, 25, 24, 25)
             setBackgroundColor(Color.rgb(18, 20, 30))
         }
 
         val title = TextView(this).apply {
-            text = "SUBWAY AUTO BOT"
-            textSize = 27f
+            text = "RAIL RUSH AUTO BOT"
+            textSize = 25f
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
         }
 
         status = TextView(this).apply {
-            text = "BOT: READY"
+            text = "BOT STOPPED"
             textSize = 18f
             setTextColor(Color.GREEN)
             gravity = Gravity.CENTER
@@ -54,17 +58,16 @@ class MainActivity : Activity() {
 
         detection = TextView(this).apply {
             text = "Waiting for screen capture"
-            textSize = 16f
+            textSize = 14f
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
         }
 
         fun addButton(label: String, action: () -> Unit) {
-            val button = Button(this).apply {
+            layout.addView(Button(this).apply {
                 text = label
                 setOnClickListener { action() }
-            }
-            layout.addView(button)
+            })
         }
 
         layout.addView(title)
@@ -72,26 +75,24 @@ class MainActivity : Activity() {
         layout.addView(detection)
 
         addButton("ENABLE ACCESSIBILITY") {
-            startActivity(
-                Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
-            )
+            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }
-addButton("ENABLE FLOATING PANEL") {
-    if (Build.VERSION.SDK_INT >= 23 &&
-        !android.provider.Settings.canDrawOverlays(this)
-    ) {
-        val intent = Intent(
-            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-            Uri.parse("package:$packageName")
-        )
-        startActivity(intent)
-    } else {
-        startService(
-            Intent(this, FloatingControlService::class.java)
-        )
-        status.text = "FLOATING PANEL ACTIVE"
-    }
-}
+
+        addButton("ENABLE FLOATING PANEL") {
+            if (!Settings.canDrawOverlays(this)) {
+                startActivity(
+                    Intent(
+                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        Uri.parse("package:$packageName")
+                    )
+                )
+            } else {
+                startService(
+                    Intent(this, FloatingControlService::class.java)
+                )
+            }
+        }
+
         addButton("START SCREEN CAPTURE") {
             val manager = getSystemService(
                 Context.MEDIA_PROJECTION_SERVICE
@@ -104,43 +105,19 @@ addButton("ENABLE FLOATING PANEL") {
         }
 
         addButton("STOP SCREEN CAPTURE") {
-            stopService(
-                Intent(this, ScreenCaptureService::class.java)
-            )
-            status.text = "CAPTURE STOPPED"
-            status.setTextColor(Color.LTGRAY)
+            BotController.stop()
+            stopService(Intent(this, ScreenCaptureService::class.java))
         }
 
-        addButton("TEST SWIPE LEFT") {
-            testGesture { it.swipeLeft() }
+        addButton("START BOT") {
+            BotController.start()
         }
 
-        addButton("TEST SWIPE RIGHT") {
-            testGesture { it.swipeRight() }
-        }
-
-        addButton("TEST JUMP") {
-            testGesture { it.jump() }
-        }
-
-        addButton("TEST SLIDE") {
-            testGesture { it.slide() }
+        addButton("STOP BOT") {
+            BotController.stop()
         }
 
         setContentView(layout)
-    }
-
-    private fun testGesture(action: (BotAccessibilityService) -> Unit) {
-        val service = BotAccessibilityService.instance
-
-        if (service == null) {
-            status.text = "ENABLE ACCESSIBILITY FIRST"
-            status.setTextColor(Color.RED)
-        } else {
-            action(service)
-            status.text = "GESTURE SENT"
-            status.setTextColor(Color.GREEN)
-        }
     }
 
     @Deprecated("Uses screen capture permission result")
@@ -168,18 +145,16 @@ addButton("ENABLE FLOATING PANEL") {
             } else {
                 startService(serviceIntent)
             }
-
-            status.text = "SCREEN CAPTURE ACTIVE"
         }
     }
 
     override fun onResume() {
         super.onResume()
-        handler.post(updateDisplay)
+        handler.post(updater)
     }
 
     override fun onPause() {
-        handler.removeCallbacks(updateDisplay)
+        handler.removeCallbacks(updater)
         super.onPause()
     }
 }
