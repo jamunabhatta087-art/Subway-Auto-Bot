@@ -5,8 +5,10 @@ import android.media.Image
 
 data class LaneReading(
     val goldFar: Float,
+    val goldMid: Float,
     val goldNear: Float,
     val redFar: Float,
+    val redMid: Float,
     val redNear: Float
 )
 
@@ -18,7 +20,7 @@ object GameVision {
 
     @Volatile
     var latest = ScanFrame(
-        List(3) { LaneReading(0f, 0f, 0f, 0f) }
+        List(3) { LaneReading(0f, 0f, 0f, 0f, 0f, 0f) }
     )
 
     @Volatile
@@ -27,23 +29,28 @@ object GameVision {
     fun analyze(image: Image) {
         val plane = image.planes[0]
         val buffer = plane.buffer
+
         val width = image.width
         val height = image.height
         val rowStride = plane.rowStride
         val pixelStride = plane.pixelStride
 
-        val gold = Array(3) { IntArray(2) }
-        val red = Array(3) { IntArray(2) }
-        val samples = Array(3) { IntArray(2) }
+        val gold = Array(3) { IntArray(3) }
+        val red = Array(3) { IntArray(3) }
+        val samples = Array(3) { IntArray(3) }
 
         val hsv = FloatArray(3)
 
-        for (y in (height * 0.45f).toInt() until
-                (height * 0.85f).toInt() step 8) {
+        for (y in (height * 0.30f).toInt() until
+            (height * 0.90f).toInt() step 6) {
 
-            val band = if (y < height * 0.65f) 0 else 1
+            val zone = when {
+                y < height * 0.50f -> 0
+                y < height * 0.70f -> 1
+                else -> 2
+            }
 
-            for (x in 0 until width step 8) {
+            for (x in 0 until width step 6) {
 
                 val lane = (x * 3 / width).coerceIn(0, 2)
                 val index = y * rowStride + x * pixelStride
@@ -56,7 +63,7 @@ object GameVision {
 
                 Color.RGBToHSV(r, g, b, hsv)
 
-                samples[lane][band]++
+                samples[lane][zone]++
 
                 val hue = hsv[0]
                 val saturation = hsv[1]
@@ -66,37 +73,46 @@ object GameVision {
                     saturation > 0.35f &&
                     value > 0.45f
                 ) {
-                    gold[lane][band]++
+                    gold[lane][zone]++
                 }
 
                 if ((hue < 15f || hue > 345f) &&
                     saturation > 0.45f &&
                     value > 0.35f
                 ) {
-                    red[lane][band]++
+                    red[lane][zone]++
                 }
             }
         }
 
         fun ratio(count: Int, total: Int): Float {
-            return if (total == 0) 0f else count.toFloat() / total
+            return if (total == 0) 0f
+            else count.toFloat() / total
         }
 
         val readings = (0..2).map { lane ->
             LaneReading(
                 ratio(gold[lane][0], samples[lane][0]),
                 ratio(gold[lane][1], samples[lane][1]),
+                ratio(gold[lane][2], samples[lane][2]),
                 ratio(red[lane][0], samples[lane][0]),
-                ratio(red[lane][1], samples[lane][1])
+                ratio(red[lane][1], samples[lane][1]),
+                ratio(red[lane][2], samples[lane][2])
             )
         }
 
         latest = ScanFrame(readings)
 
+        val names = listOf("LEFT", "MIDDLE", "RIGHT")
+
         lastReport = readings.mapIndexed { index, reading ->
-            val names = listOf("LEFT", "MIDDLE", "RIGHT")
-            "${names[index]}: gold ${"%.3f".format(reading.goldNear)}, " +
-                "red ${"%.3f".format(reading.redNear)}"
-        }.joinToString("\n")
+            "${names[index]}\n" +
+            "Red: F ${"%.2f".format(reading.redFar)} " +
+            "M ${"%.2f".format(reading.redMid)} " +
+            "N ${"%.2f".format(reading.redNear)}\n" +
+            "Gold: F ${"%.2f".format(reading.goldFar)} " +
+            "M ${"%.2f".format(reading.goldMid)} " +
+            "N ${"%.2f".format(reading.goldNear)}"
+        }.joinToString("\n\n")
     }
 }
