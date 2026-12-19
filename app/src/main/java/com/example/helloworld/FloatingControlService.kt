@@ -46,28 +46,20 @@ class FloatingControlService : Service() {
         }
 
         val start = Button(this).apply {
-            text = "START SCANNING"
-            setOnClickListener {
-                status?.text = "SCREEN ANALYSIS ACTIVE"
-                Toast.makeText(
-                    this@FloatingControlService,
-                    "Screen analysis status updated",
-                    Toast.LENGTH_SHORT
-                ).show()
-            }
+    text = "START BOT"
+    setOnClickListener {
+        BotController.start()
+        status?.text = BotController.lastAction
+    }
         }
 
         val stop = Button(this).apply {
-            text = "STOP CAPTURE"
-            setOnClickListener {
-                stopService(
-                    Intent(
-                        this@FloatingControlService,
-                        ScreenCaptureService::class.java
-                    )
-                )
-                status?.text = "CAPTURE STOPPED"
-            }
+    text = "STOP BOT"
+    setOnClickListener {
+        BotController.stop()
+        stopService(Intent(this@FloatingControlService, ScreenCaptureService::class.java))
+        status?.text = BotController.lastAction
+    }
         }
 
         val close = Button(this).apply {
