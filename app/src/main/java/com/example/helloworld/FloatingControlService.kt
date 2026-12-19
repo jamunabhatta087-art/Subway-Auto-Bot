@@ -40,9 +40,9 @@ class FloatingControlService : Service() {
         }
 
         status = TextView(this).apply {
-            text = "DETECTION ONLY"
-            setTextColor(Color.GREEN)
-            textSize = 13f
+    text = "WAITING FOR GAME SCREEN"
+    setTextColor(Color.GREEN)
+    textSize = 13f
         }
 
         val start = Button(this).apply {
