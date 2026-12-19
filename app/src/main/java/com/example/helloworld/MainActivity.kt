@@ -1,5 +1,5 @@
 package com.example.helloworld
-
+import android.net.Uri
 import android.app.Activity
 import android.os.Bundle
 import android.os.Handler
@@ -76,7 +76,22 @@ class MainActivity : Activity() {
                 Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
             )
         }
-
+addButton("ENABLE FLOATING PANEL") {
+    if (Build.VERSION.SDK_INT >= 23 &&
+        !android.provider.Settings.canDrawOverlays(this)
+    ) {
+        val intent = Intent(
+            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+            Uri.parse("package:$packageName")
+        )
+        startActivity(intent)
+    } else {
+        startService(
+            Intent(this, FloatingControlService::class.java)
+        )
+        status.text = "FLOATING PANEL ACTIVE"
+    }
+}
         addButton("START SCREEN CAPTURE") {
             val manager = getSystemService(
                 Context.MEDIA_PROJECTION_SERVICE
