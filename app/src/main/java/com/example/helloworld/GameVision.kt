@@ -286,7 +286,9 @@ object GameVision {
             )
         }
 
-        latest = ScanFrame(readings, detected)
+        val trackedObjects = ObjectTracker.update(detected)
+
+latest = ScanFrame(readings, detected)
 
         val names = listOf("LEFT", "MIDDLE", "RIGHT")
 
@@ -300,7 +302,7 @@ object GameVision {
             "N ${"%.2f".format(reading.goldNear)}"
         }
 
-        val objectReport = detected
+        val objectReport = trackedObjects
             .take(12)
             .joinToString("\n") {
                 "${it.kind} | Lane ${it.lane + 1} | Y ${it.centerY}"
