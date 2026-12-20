@@ -16,6 +16,7 @@ object BotController {
 
     private val loop = object : Runnable {
         override fun run() {
+
             if (!running) return
 
             val service = BotAccessibilityService.instance
@@ -72,15 +73,18 @@ object BotController {
             return
         }
 
-        running = true
         GameDecisionEngine.reset()
+
+        running = true
         lastAction = "BOT STARTED"
+
         handler.post(loop)
     }
 
     fun stop() {
         running = false
         handler.removeCallbacks(loop)
+        GameDecisionEngine.reset()
         lastAction = "BOT STOPPED"
     }
 }
