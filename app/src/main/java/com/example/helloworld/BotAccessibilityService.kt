@@ -1,3 +1,4 @@
+
 package com.example.helloworld
 
 import android.accessibilityservice.AccessibilityService
@@ -25,7 +26,13 @@ class BotAccessibilityService : AccessibilityService() {
         super.onDestroy()
     }
 
-    fun swipe(x1: Float, y1: Float, x2: Float, y2: Float) {
+    fun swipe(
+        x1: Float,
+        y1: Float,
+        x2: Float,
+        y2: Float,
+        duration: Long = 180L
+    ) {
         val path = Path().apply {
             moveTo(x1, y1)
             lineTo(x2, y2)
@@ -33,7 +40,11 @@ class BotAccessibilityService : AccessibilityService() {
 
         val gesture = GestureDescription.Builder()
             .addStroke(
-                GestureDescription.StrokeDescription(path, 0, 250)
+                GestureDescription.StrokeDescription(
+                    path,
+                    0,
+                    duration
+                )
             )
             .build()
 
@@ -49,21 +60,21 @@ class BotAccessibilityService : AccessibilityService() {
 
     fun swipeLeft() {
         val (w, h) = dimensions()
-        swipe(w * .75f, h * .5f, w * .25f, h * .5f)
+        swipe(w * 0.75f, h * 0.55f, w * 0.25f, h * 0.55f)
     }
 
     fun swipeRight() {
         val (w, h) = dimensions()
-        swipe(w * .25f, h * .5f, w * .75f, h * .5f)
+        swipe(w * 0.25f, h * 0.55f, w * 0.75f, h * 0.55f)
     }
 
     fun jump() {
         val (w, h) = dimensions()
-        swipe(w * .5f, h * .75f, w * .5f, h * .3f)
+        swipe(w * 0.5f, h * 0.75f, w * 0.5f, h * 0.30f, 160L)
     }
 
     fun slide() {
         val (w, h) = dimensions()
-        swipe(w * .5f, h * .3f, w * .5f, h * .75f)
+        swipe(w * 0.5f, h * 0.30f, w * 0.5f, h * 0.75f, 160L)
     }
 }
