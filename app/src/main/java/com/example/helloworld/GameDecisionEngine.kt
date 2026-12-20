@@ -1,8 +1,11 @@
+
 package com.example.helloworld
 
 enum class BotMove {
     LEFT,
     RIGHT,
+    JUMP,
+    SLIDE,
     NONE
 }
 
@@ -19,15 +22,23 @@ object GameDecisionEngine {
     fun decide(frame: ScanFrame): BotMove {
         val now = System.currentTimeMillis()
 
-        if (now - lastMoveTime < COOLDOWN_MS) return BotMove.NONE
-        if (frame.lanes.size != 3) return BotMove.NONE
+        if (now - lastMoveTime < COOLDOWN_MS) {
+            return BotMove.NONE
+        }
+
+        if (frame.lanes.size != 3) {
+            return BotMove.NONE
+        }
 
         val current = frame.lanes[currentLane]
 
-        val danger = current.redNear > DANGER_THRESHOLD ||
-                current.redMid > MID_DANGER_THRESHOLD
+        val danger =
+            current.redNear > DANGER_THRESHOLD ||
+            current.redMid > MID_DANGER_THRESHOLD
 
-        if (!danger) return BotMove.NONE
+        if (!danger) {
+            return BotMove.NONE
+        }
 
         val oldLane = currentLane
 
@@ -38,16 +49,23 @@ object GameDecisionEngine {
                 frame.lanes[it].redMid <= MID_DANGER_THRESHOLD
             }
 
-        if (candidates.isEmpty()) return BotMove.NONE
+        if (candidates.isEmpty()) {
+            return BotMove.NONE
+        }
 
         val safest = candidates.minByOrNull {
-            frame.lanes[it].redNear + frame.lanes[it].redMid
+            frame.lanes[it].redNear +
+            frame.lanes[it].redMid
         } ?: return BotMove.NONE
 
         currentLane = safest
         lastMoveTime = now
 
-        return if (safest < oldLane) BotMove.LEFT else BotMove.RIGHT
+        return if (safest < oldLane) {
+            BotMove.LEFT
+        } else {
+            BotMove.RIGHT
+        }
     }
 
     @Synchronized
