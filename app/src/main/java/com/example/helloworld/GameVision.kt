@@ -120,9 +120,10 @@ object GameVision {
                     value > 0.45f
 
                 val isHazard =
-                    (hue < 35f || hue > 345f) &&
-                    saturation > 0.45f &&
-                    value > 0.30f
+    hue in 5f..35f &&
+    saturation > 0.55f &&
+    value > 0.35f &&
+    value < 0.95f
 
                 goldMask[row][col] = isGold
                 hazardMask[row][col] = isHazard
