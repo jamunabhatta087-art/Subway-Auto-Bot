@@ -34,7 +34,8 @@ data class LaneReading(
 data class ScanFrame(
     val lanes: List<LaneReading>,
     val objects: List<DetectedObject> = emptyList(),
-    val trackedObjects: List<TrackedObject> = emptyList()
+    val trackedObjects: List<TrackedObject> = emptyList(),
+    val screenHeight: Int = 0
 )
 
 object GameVision {
@@ -289,7 +290,7 @@ object GameVision {
 
         val trackedObjects = ObjectTracker.update(detected)
 
-latest = ScanFrame(readings, detected, trackedObjects)
+latest = ScanFrame(readings, detected, trackedObjects, height)
 
         val names = listOf("LEFT", "MIDDLE", "RIGHT")
 
