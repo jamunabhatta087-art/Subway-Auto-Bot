@@ -1,3 +1,4 @@
+
 package com.example.helloworld
 
 import android.app.Service
@@ -26,8 +27,8 @@ class FloatingControlService : Service() {
     private val updater = object : Runnable {
         override fun run() {
             status?.text = BotController.lastAction
-            detection?.text = GameVision.lastReport
-            handler.postDelayed(this, 500)
+            detection?.text = GameVision.lastReport.take(1200)
+            handler.postDelayed(this, 500L)
         }
     }
 
@@ -36,17 +37,18 @@ class FloatingControlService : Service() {
     override fun onCreate() {
         super.onCreate()
 
-        windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+        windowManager = getSystemService(WINDOW_SERVICE)
+            as WindowManager
 
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(12, 12, 12, 12)
-            setBackgroundColor(Color.rgb(25, 30, 45))
+            setPadding(14, 14, 14, 14)
+            setBackgroundColor(Color.rgb(22, 28, 42))
         }
 
         val title = TextView(this).apply {
-            text = "RAIL RUSH BOT"
-            textSize = 18f
+            text = "RAIL RUSH AUTO BOT"
+            textSize = 17f
             setTextColor(Color.WHITE)
         }
 
@@ -58,16 +60,15 @@ class FloatingControlService : Service() {
 
         detection = TextView(this).apply {
             text = "Waiting for screen capture"
-            textSize = 12f
+            textSize = 10f
             setTextColor(Color.WHITE)
         }
 
         fun addButton(label: String, action: () -> Unit) {
-            val button = Button(this).apply {
+            layout.addView(Button(this).apply {
                 text = label
                 setOnClickListener { action() }
-            }
-            layout.addView(button)
+            })
         }
 
         layout.addView(title)
@@ -92,20 +93,33 @@ class FloatingControlService : Service() {
             stopSelf()
         }
 
+        val overlayType =
+            if (Build.VERSION.SDK_INT >= 26) {
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+            } else {
+                @Suppress("DEPRECATION")
+                WindowManager.LayoutParams.TYPE_PHONE
+            }
+
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            overlayType,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
             PixelFormat.TRANSLUCENT
         )
 
         params.gravity = Gravity.TOP or Gravity.START
-        params.x = 20
-        params.y = 150
+        params.x = 15
+        params.y = 120
 
-        windowManager.addView(layout, params)
-        panel = layout
+        try {
+            windowManager.addView(layout, params)
+            panel = layout
+        } catch (e: Exception) {
+            stopSelf()
+            return
+        }
 
         handler.post(updater)
     }
