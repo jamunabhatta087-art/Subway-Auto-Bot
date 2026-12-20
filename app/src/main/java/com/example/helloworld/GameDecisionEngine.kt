@@ -1,68 +1,56 @@
 
 package com.example.helloworld
 
-enum class BotMove {
-    LEFT,
-    RIGHT,
-    JUMP,
-    SLIDE,
-    NONE
-}
-
 object GameDecisionEngine {
 
     private var currentLane = 1
     private var lastMoveTime = 0L
+    private var lastObstacleId = -1L
 
-    private const val COOLDOWN_MS = 700L
-    private const val DANGER_TIME = 1.5f
+    private const val MOVE_COOLDOWN = 650L
     private const val PLAYER_POSITION = 0.78f
+    private const val DANGER_TIME = 1.65f
+    private const val ACTION_TIME = 0.75f
 
     @Synchronized
     fun decide(frame: ScanFrame): BotMove {
 
         val now = System.currentTimeMillis()
 
-        if (now - lastMoveTime < COOLDOWN_MS) {
+        if (now - lastMoveTime < MOVE_COOLDOWN) {
             return BotMove.NONE
         }
 
-        if (frame.lanes.size != 3) {
+        if (frame.lanes.size != 3 || frame.screenHeight <= 0) {
             return BotMove.NONE
         }
 
-        val height = frame.screenHeight
-
-        if (height <= 0) {
-            return fallbackDecision(frame)
-        }
-
-        val playerY = height * PLAYER_POSITION
+        val playerY = frame.screenHeight * PLAYER_POSITION
 
         val hazards = frame.trackedObjects.filter {
             it.kind != ObjectKind.COIN &&
             it.lastSeen > now - 350L &&
             it.approaching &&
-            it.velocityY > 15f
+            it.velocityY > 20f
         }
 
-        fun timeToPlayer(obj: TrackedObject): Float {
+        fun timeToCollision(obj: TrackedObject): Float {
             return (playerY - obj.centerY).toFloat() /
                 obj.velocityY
         }
 
-        fun isDanger(obj: TrackedObject): Boolean {
-            val time = timeToPlayer(obj)
-            return time in 0f..DANGER_TIME
-        }
+        val currentThreats = hazards
+            .filter { it.lane == currentLane }
+            .filter {
+                timeToCollision(it) in 0f..DANGER_TIME
+            }
+            .sortedBy { timeToCollision(it) }
 
-        val currentDanger = hazards.filter {
-            it.lane == currentLane && isDanger(it)
-        }
-
-        if (currentDanger.isEmpty()) {
+        if (currentThreats.isEmpty()) {
             return BotMove.NONE
         }
+
+        val threat = currentThreats.first()
 
         val candidates = listOf(currentLane - 1, currentLane + 1)
             .filter { it in 0..2 }
@@ -70,26 +58,37 @@ object GameDecisionEngine {
         val safeLanes = candidates.filter { lane ->
             hazards.none {
                 it.lane == lane &&
-                timeToPlayer(it) in 0f..2f
+                timeToCollision(it) in 0f..DANGER_TIME
             }
         }
 
         if (safeLanes.isNotEmpty()) {
 
             val safest = safeLanes.maxByOrNull { lane ->
+
                 val reading = frame.lanes[lane]
+
+                val dangerPenalty = hazards
+                    .filter { it.lane == lane }
+                    .sumOf {
+                        val time = timeToCollision(it)
+                        if (time > 0f) {
+                            (1.0 / (time + 0.2f)).toDouble()
+                        } else {
+                            0.0
+                        }
+                    }
 
                 reading.goldMid * 2f +
                 reading.goldNear -
-                hazards.filter { it.lane == lane }
-                    .sumOf {
-                        (1f / (timeToPlayer(it) + 0.2f)).toDouble()
-                    }.toFloat()
+                dangerPenalty.toFloat()
             } ?: return BotMove.NONE
 
             val oldLane = currentLane
+
             currentLane = safest
             lastMoveTime = now
+            lastObstacleId = threat.id
 
             return if (safest < oldLane) {
                 BotMove.LEFT
@@ -98,70 +97,49 @@ object GameDecisionEngine {
             }
         }
 
-        val nearbyJumpBarrier = currentDanger.any {
-            it.kind == ObjectKind.JUMP_BARRIER &&
-            timeToPlayer(it) in 0f..0.85f
+        if (threat.id == lastObstacleId) {
+            return BotMove.NONE
         }
 
-        if (nearbyJumpBarrier) {
-            lastMoveTime = now
-            return BotMove.JUMP
-        }
+        val collisionTime = timeToCollision(threat)
 
-        val nearbySlideBarrier = currentDanger.any {
-            it.kind == ObjectKind.SLIDE_BARRIER &&
-            timeToPlayer(it) in 0f..0.85f
-        }
+        when (threat.kind) {
 
-        if (nearbySlideBarrier) {
-            lastMoveTime = now
-            return BotMove.SLIDE
+            ObjectKind.JUMP_BARRIER -> {
+                if (collisionTime in 0.25f..ACTION_TIME) {
+                    lastMoveTime = now
+                    lastObstacleId = threat.id
+                    return BotMove.JUMP
+                }
+            }
+
+            ObjectKind.SLIDE_BARRIER -> {
+                if (collisionTime in 0.25f..ACTION_TIME) {
+                    lastMoveTime = now
+                    lastObstacleId = threat.id
+                    return BotMove.SLIDE
+                }
+            }
+
+            ObjectKind.BARRIER_LIKE -> {
+                if (collisionTime in 0.25f..ACTION_TIME) {
+                    lastMoveTime = now
+                    lastObstacleId = threat.id
+                    return BotMove.JUMP
+                }
+            }
+
+            else -> {}
         }
 
         return BotMove.NONE
-    }
-
-    private fun fallbackDecision(frame: ScanFrame): BotMove {
-
-        val current = frame.lanes[currentLane]
-
-        val danger =
-            current.redNear > 0.04f ||
-            current.redMid > 0.025f ||
-            current.redFar > 0.035f
-
-        if (!danger) return BotMove.NONE
-
-        val candidates = listOf(currentLane - 1, currentLane + 1)
-            .filter { it in 0..2 }
-            .filter { lane ->
-                val reading = frame.lanes[lane]
-                reading.redNear <= 0.04f &&
-                reading.redMid <= 0.025f
-            }
-
-        val safest = candidates.maxByOrNull { lane ->
-            val reading = frame.lanes[lane]
-            reading.goldMid + reading.goldNear -
-                reading.redNear * 2f -
-                reading.redMid * 1.5f
-        } ?: return BotMove.NONE
-
-        val oldLane = currentLane
-        currentLane = safest
-        lastMoveTime = System.currentTimeMillis()
-
-        return if (safest < oldLane) {
-            BotMove.LEFT
-        } else {
-            BotMove.RIGHT
-        }
     }
 
     @Synchronized
     fun reset() {
         currentLane = 1
         lastMoveTime = 0L
+        lastObstacleId = -1L
         ObjectTracker.reset()
     }
 }
