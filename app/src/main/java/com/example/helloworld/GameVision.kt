@@ -37,7 +37,7 @@ object GameVision {
         val pixelStride = plane.pixelStride
 
         val gold = Array(3) { IntArray(3) }
-        val red = Array(3) { IntArray(3) }
+        val hazards = Array(3) { IntArray(3) }
         val samples = Array(3) { IntArray(3) }
 
         val hsv = FloatArray(3)
@@ -86,18 +86,20 @@ object GameVision {
                     val saturation = hsv[1]
                     val value = hsv[2]
 
-                    if (hue in 20f..55f &&
-                        saturation > 0.35f &&
+                    // Gold/yellow coin-like colours
+                    if (hue in 38f..60f &&
+                        saturation > 0.40f &&
                         value > 0.45f
                     ) {
                         gold[lane][zone]++
                     }
 
-                    if ((hue < 15f || hue > 345f) &&
+                    // Red/orange obstacle-like colours
+                    if ((hue < 35f || hue > 345f) &&
                         saturation > 0.45f &&
-                        value > 0.35f
+                        value > 0.30f
                     ) {
-                        red[lane][zone]++
+                        hazards[lane][zone]++
                     }
                 }
             }
@@ -113,9 +115,9 @@ object GameVision {
                 ratio(gold[lane][0], samples[lane][0]),
                 ratio(gold[lane][1], samples[lane][1]),
                 ratio(gold[lane][2], samples[lane][2]),
-                ratio(red[lane][0], samples[lane][0]),
-                ratio(red[lane][1], samples[lane][1]),
-                ratio(red[lane][2], samples[lane][2])
+                ratio(hazards[lane][0], samples[lane][0]),
+                ratio(hazards[lane][1], samples[lane][1]),
+                ratio(hazards[lane][2], samples[lane][2])
             )
         }
 
@@ -125,10 +127,10 @@ object GameVision {
 
         lastReport = readings.mapIndexed { index, reading ->
             "${names[index]}\n" +
-            "Red: F ${"%.2f".format(reading.redFar)} " +
+            "Hazard: F ${"%.2f".format(reading.redFar)} " +
             "M ${"%.2f".format(reading.redMid)} " +
             "N ${"%.2f".format(reading.redNear)}\n" +
-            "Gold: F ${"%.2f".format(reading.goldFar)} " +
+            "Coins: F ${"%.2f".format(reading.goldFar)} " +
             "M ${"%.2f".format(reading.goldMid)} " +
             "N ${"%.2f".format(reading.goldNear)}"
         }.joinToString("\n\n")
