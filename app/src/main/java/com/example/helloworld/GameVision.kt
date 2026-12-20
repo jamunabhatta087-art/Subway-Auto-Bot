@@ -8,6 +8,8 @@ import kotlin.math.abs
 enum class ObjectKind {
     COIN,
     TRAIN_LIKE,
+    JUMP_BARRIER,
+    SLIDE_BARRIER,
     BARRIER_LIKE,
     UNKNOWN_HAZARD
 }
