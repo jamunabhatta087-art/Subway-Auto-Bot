@@ -16,11 +16,11 @@ object GameDecisionEngine {
 
     private const val DANGER_THRESHOLD = 0.04f
     private const val MID_DANGER_THRESHOLD = 0.025f
-    private const val COOLDOWN_MS = 1000L
+    private const val FAR_DANGER_THRESHOLD = 0.035f
+    private const val COOLDOWN_MS = 900L
 
     @Synchronized
     fun decide(frame: ScanFrame): BotMove {
-
         val now = System.currentTimeMillis()
 
         if (now - lastMoveTime < COOLDOWN_MS) {
@@ -35,7 +35,8 @@ object GameDecisionEngine {
 
         val danger =
             current.redNear > DANGER_THRESHOLD ||
-            current.redMid > MID_DANGER_THRESHOLD
+            current.redMid > MID_DANGER_THRESHOLD ||
+            current.redFar > FAR_DANGER_THRESHOLD
 
         if (!danger) {
             return BotMove.NONE
@@ -60,7 +61,9 @@ object GameDecisionEngine {
             val reading = frame.lanes[lane]
 
             val hazard =
-                reading.redNear * 1.5f + reading.redMid
+                reading.redNear * 2f +
+                reading.redMid * 1.5f +
+                reading.redFar
 
             val coins =
                 reading.goldMid * 0.3f +
