@@ -311,10 +311,12 @@ latest = ScanFrame(readings, detected, trackedObjects, height)
         }
 
         val objectReport = trackedObjects
-            .take(12)
-            .joinToString("\n") {
-                "${it.kind} | Lane ${it.lane + 1} | Y ${it.centerY}"
-            }
+    .take(12)
+    .joinToString("\n") {
+        "${it.kind} | Lane ${it.lane + 1} | " +
+        "Y ${it.centerY} | Speed ${"%.1f".format(it.velocityY)} " +
+        "px/s | Approaching: ${it.approaching}"
+    }
 
         lastReport =
             laneReport.joinToString("\n\n") +
