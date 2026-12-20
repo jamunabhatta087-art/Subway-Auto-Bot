@@ -19,12 +19,11 @@ data class TrackedObject(
 object ObjectTracker {
 
     private var nextId = 1L
-
     private val tracks = mutableListOf<TrackedObject>()
 
-    private const val MAX_DISTANCE_Y = 100
-    private const val MAX_DISTANCE_X = 130
-    private const val MAX_AGE_MS = 700L
+    private const val MAX_DISTANCE_Y = 150
+    private const val MAX_DISTANCE_X = 160
+    private const val MAX_AGE_MS = 900L
 
     @Synchronized
     fun update(objects: List<DetectedObject>): List<TrackedObject> {
@@ -43,7 +42,6 @@ object ObjectTracker {
             val match = tracks
                 .filter { it.id !in usedTracks }
                 .filter { it.kind == obj.kind }
-                .filter { it.lane == obj.lane }
                 .filter {
                     abs(it.centerY - obj.centerY) <= MAX_DISTANCE_Y &&
                     abs(it.centerX - obj.centerX) <= MAX_DISTANCE_X
@@ -55,20 +53,20 @@ object ObjectTracker {
 
             if (match == null) {
 
-                val newTrack = TrackedObject(
-                    id = nextId++,
-                    kind = obj.kind,
-                    lane = obj.lane,
-                    centerX = obj.centerX,
-                    centerY = obj.centerY,
-                    width = obj.width,
-                    height = obj.height,
-                    velocityY = 0f,
-                    approaching = false,
-                    lastSeen = now
+                updated.add(
+                    TrackedObject(
+                        id = nextId++,
+                        kind = obj.kind,
+                        lane = obj.lane,
+                        centerX = obj.centerX,
+                        centerY = obj.centerY,
+                        width = obj.width,
+                        height = obj.height,
+                        velocityY = 0f,
+                        approaching = false,
+                        lastSeen = now
+                    )
                 )
-
-                updated.add(newTrack)
 
             } else {
 
@@ -83,20 +81,20 @@ object ObjectTracker {
                     elapsed.toFloat()
                 ) * 1000f
 
-                val tracked = TrackedObject(
-                    id = match.id,
-                    kind = obj.kind,
-                    lane = obj.lane,
-                    centerX = obj.centerX,
-                    centerY = obj.centerY,
-                    width = obj.width,
-                    height = obj.height,
-                    velocityY = velocity,
-                    approaching = velocity > 15f,
-                    lastSeen = now
+                updated.add(
+                    TrackedObject(
+                        id = match.id,
+                        kind = obj.kind,
+                        lane = obj.lane,
+                        centerX = obj.centerX,
+                        centerY = obj.centerY,
+                        width = obj.width,
+                        height = obj.height,
+                        velocityY = velocity,
+                        approaching = velocity > 15f,
+                        lastSeen = now
+                    )
                 )
-
-                updated.add(tracked)
             }
         }
 
