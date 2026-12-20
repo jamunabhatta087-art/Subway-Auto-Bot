@@ -244,16 +244,19 @@ object GameVision {
                             objectWidth.toFloat() /
                             objectHeight.coerceAtLeast(1)
 
-                        when {
-                            aspect >= 2.2f ->
-                                ObjectKind.BARRIER_LIKE
+                      when {
+    objectHeight >= objectWidth * 1.2f ->
+        ObjectKind.TRAIN_LIKE
 
-                            objectHeight >= objectWidth * 1.2f ->
-                                ObjectKind.TRAIN_LIKE
+    aspect >= 2.2f && centerY > height * 0.68f ->
+        ObjectKind.JUMP_BARRIER
 
-                            else ->
-                                ObjectKind.UNKNOWN_HAZARD
-                        }
+    aspect >= 2.2f && centerY <= height * 0.68f ->
+        ObjectKind.SLIDE_BARRIER
+
+    else ->
+        ObjectKind.UNKNOWN_HAZARD
+                      }
                     }
 
                     detected.add(
