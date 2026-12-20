@@ -1,3 +1,4 @@
+
 package com.example.helloworld
 
 import android.graphics.Color
@@ -28,7 +29,7 @@ object GameVision {
 
     fun analyze(image: Image) {
         val plane = image.planes[0]
-        val buffer = plane.buffer
+        val buffer = plane.buffer.duplicate()
 
         val width = image.width
         val height = image.height
@@ -41,8 +42,16 @@ object GameVision {
 
         val hsv = FloatArray(3)
 
-        for (y in (height * 0.30f).toInt() until
-            (height * 0.90f).toInt() step 6) {
+        for (y in (height * 0.32f).toInt() until
+                (height * 0.88f).toInt() step 6) {
+
+            val progress = (
+                (y.toFloat() / height - 0.25f) / 0.65f
+            ).coerceIn(0f, 1f)
+
+            val spread = width * 0.30f * progress
+            val radius = (spread * 0.34f)
+                .toInt().coerceAtLeast(8)
 
             val zone = when {
                 y < height * 0.50f -> 0
@@ -50,37 +59,46 @@ object GameVision {
                 else -> 2
             }
 
-            for (x in 0 until width step 6) {
+            for (lane in 0..2) {
 
-                val lane = (x * 3 / width).coerceIn(0, 2)
-                val index = y * rowStride + x * pixelStride
+                val center = (
+                    width * 0.5f + (lane - 1) * spread
+                ).toInt()
 
-                if (index + 2 >= buffer.limit()) continue
+                val startX = (center - radius).coerceAtLeast(0)
+                val endX = (center + radius).coerceAtMost(width - 1)
 
-                val r = buffer.get(index).toInt() and 255
-                val g = buffer.get(index + 1).toInt() and 255
-                val b = buffer.get(index + 2).toInt() and 255
+                for (x in startX..endX step 6) {
 
-                Color.RGBToHSV(r, g, b, hsv)
+                    val index = y * rowStride + x * pixelStride
 
-                samples[lane][zone]++
+                    if (index + 2 >= buffer.limit()) continue
 
-                val hue = hsv[0]
-                val saturation = hsv[1]
-                val value = hsv[2]
+                    val r = buffer.get(index).toInt() and 255
+                    val g = buffer.get(index + 1).toInt() and 255
+                    val b = buffer.get(index + 2).toInt() and 255
 
-                if (hue in 20f..55f &&
-                    saturation > 0.35f &&
-                    value > 0.45f
-                ) {
-                    gold[lane][zone]++
-                }
+                    Color.RGBToHSV(r, g, b, hsv)
 
-                if ((hue < 15f || hue > 345f) &&
-                    saturation > 0.45f &&
-                    value > 0.35f
-                ) {
-                    red[lane][zone]++
+                    samples[lane][zone]++
+
+                    val hue = hsv[0]
+                    val saturation = hsv[1]
+                    val value = hsv[2]
+
+                    if (hue in 20f..55f &&
+                        saturation > 0.35f &&
+                        value > 0.45f
+                    ) {
+                        gold[lane][zone]++
+                    }
+
+                    if ((hue < 15f || hue > 345f) &&
+                        saturation > 0.45f &&
+                        value > 0.35f
+                    ) {
+                        red[lane][zone]++
+                    }
                 }
             }
         }
