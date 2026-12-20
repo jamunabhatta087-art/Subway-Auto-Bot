@@ -1,6 +1,12 @@
 
 package com.example.helloworld
-
+enum class BotMove {
+    LEFT,
+    RIGHT,
+    JUMP,
+    SLIDE,
+    NONE
+}
 object GameDecisionEngine {
 
     private var currentLane = 1
