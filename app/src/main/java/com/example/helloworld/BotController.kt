@@ -25,25 +25,27 @@ object BotController {
             val service = BotAccessibilityService.instance
 
             if (service == null) {
-                running = false
+                stop()
                 lastAction = "ACCESSIBILITY DISCONNECTED"
                 return
             }
 
-            if (GameVision.lastReport == "Waiting for game screen") {
+            val report = GameVision.lastReport
+
+            if (report == "Waiting for game screen") {
                 lastAction = "WAITING FOR SCREEN"
                 handler.postDelayed(this, 500L)
                 return
             }
 
-            if (GameVision.lastReport.startsWith("Detection error")) {
+            if (report.startsWith("Detection error") ||
+                report.startsWith("Capture error")) {
                 lastAction = "VISION ERROR"
                 handler.postDelayed(this, 500L)
                 return
             }
 
-            val frame = GameVision.latest
-            val move = GameDecisionEngine.decide(frame)
+            val move = GameDecisionEngine.decide(GameVision.latest)
 
             when (move) {
 
