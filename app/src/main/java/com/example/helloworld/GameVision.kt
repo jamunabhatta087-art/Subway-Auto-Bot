@@ -46,11 +46,11 @@ object GameVision {
                 (height * 0.88f).toInt() step 6) {
 
             val progress = (
-                (y.toFloat() / height - 0.25f) / 0.65f
+                (y.toFloat() / height - 0.36f) / 0.58f
             ).coerceIn(0f, 1f)
 
-            val spread = width * 0.30f * progress
-            val radius = (spread * 0.34f)
+            val spread = width * 0.34f * progress
+            val radius = (spread * 0.23f)
                 .toInt().coerceAtLeast(8)
 
             val zone = when {
