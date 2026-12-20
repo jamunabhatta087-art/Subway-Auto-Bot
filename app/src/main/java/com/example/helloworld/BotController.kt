@@ -1,3 +1,4 @@
+
 package com.example.helloworld
 
 import android.os.Handler
@@ -17,7 +18,9 @@ object BotController {
         override fun run() {
             if (!running) return
 
-            if (BotAccessibilityService.instance == null) {
+            val service = BotAccessibilityService.instance
+
+            if (service == null) {
                 stop()
                 lastAction = "ACCESSIBILITY DISCONNECTED"
                 return
@@ -33,16 +36,28 @@ object BotController {
 
             when (move) {
                 BotMove.LEFT -> {
-                    BotAccessibilityService.instance?.swipeLeft()
+                    service.swipeLeft()
                     lastAction = "MOVING LEFT"
                 }
 
                 BotMove.RIGHT -> {
-                    BotAccessibilityService.instance?.swipeRight()
+                    service.swipeRight()
                     lastAction = "MOVING RIGHT"
                 }
 
-                BotMove.NONE -> lastAction = "SCANNING"
+                BotMove.JUMP -> {
+                    service.jump()
+                    lastAction = "JUMPING"
+                }
+
+                BotMove.SLIDE -> {
+                    service.slide()
+                    lastAction = "SLIDING"
+                }
+
+                BotMove.NONE -> {
+                    lastAction = "SCANNING"
+                }
             }
 
             handler.postDelayed(this, 250)
