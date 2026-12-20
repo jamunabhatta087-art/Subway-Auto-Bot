@@ -14,7 +14,10 @@ object BotController {
 
     private val handler = Handler(Looper.getMainLooper())
 
+    private const val LOOP_INTERVAL = 180L
+
     private val loop = object : Runnable {
+
         override fun run() {
 
             if (!running) return
@@ -22,38 +25,58 @@ object BotController {
             val service = BotAccessibilityService.instance
 
             if (service == null) {
-                stop()
+                running = false
                 lastAction = "ACCESSIBILITY DISCONNECTED"
                 return
             }
 
             if (GameVision.lastReport == "Waiting for game screen") {
                 lastAction = "WAITING FOR SCREEN"
-                handler.postDelayed(this, 500)
+                handler.postDelayed(this, 500L)
                 return
             }
 
-            val move = GameDecisionEngine.decide(GameVision.latest)
+            if (GameVision.lastReport.startsWith("Detection error")) {
+                lastAction = "VISION ERROR"
+                handler.postDelayed(this, 500L)
+                return
+            }
+
+            val frame = GameVision.latest
+            val move = GameDecisionEngine.decide(frame)
 
             when (move) {
+
                 BotMove.LEFT -> {
-                    service.swipeLeft()
-                    lastAction = "MOVING LEFT"
+                    lastAction = if (service.swipeLeft()) {
+                        "MOVING LEFT"
+                    } else {
+                        "GESTURE BUSY"
+                    }
                 }
 
                 BotMove.RIGHT -> {
-                    service.swipeRight()
-                    lastAction = "MOVING RIGHT"
+                    lastAction = if (service.swipeRight()) {
+                        "MOVING RIGHT"
+                    } else {
+                        "GESTURE BUSY"
+                    }
                 }
 
                 BotMove.JUMP -> {
-                    service.jump()
-                    lastAction = "JUMPING"
+                    lastAction = if (service.jump()) {
+                        "JUMPING"
+                    } else {
+                        "GESTURE BUSY"
+                    }
                 }
 
                 BotMove.SLIDE -> {
-                    service.slide()
-                    lastAction = "SLIDING"
+                    lastAction = if (service.slide()) {
+                        "SLIDING"
+                    } else {
+                        "GESTURE BUSY"
+                    }
                 }
 
                 BotMove.NONE -> {
@@ -61,11 +84,15 @@ object BotController {
                 }
             }
 
-            handler.postDelayed(this, 250)
+            if (running) {
+                handler.postDelayed(this, LOOP_INTERVAL)
+            }
         }
     }
 
+    @Synchronized
     fun start() {
+
         if (running) return
 
         if (BotAccessibilityService.instance == null) {
@@ -78,13 +105,18 @@ object BotController {
         running = true
         lastAction = "BOT STARTED"
 
+        handler.removeCallbacks(loop)
         handler.post(loop)
     }
 
+    @Synchronized
     fun stop() {
+
         running = false
         handler.removeCallbacks(loop)
+
         GameDecisionEngine.reset()
+
         lastAction = "BOT STOPPED"
     }
 }
