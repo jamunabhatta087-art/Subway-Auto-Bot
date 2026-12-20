@@ -4,7 +4,6 @@ package com.example.helloworld
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.graphics.Path
-import android.util.DisplayMetrics
 import android.view.accessibility.AccessibilityEvent
 
 class BotAccessibilityService : AccessibilityService() {
@@ -29,17 +28,13 @@ class BotAccessibilityService : AccessibilityService() {
     }
 
     private fun screenSize(): Pair<Float, Float> {
-        val metrics = DisplayMetrics()
-
-        @Suppress("DEPRECATION")
-        windowManager.defaultDisplay.getRealMetrics(metrics)
-
         return Pair(
-            metrics.widthPixels.toFloat(),
-            metrics.heightPixels.toFloat()
+            resources.displayMetrics.widthPixels.toFloat(),
+            resources.displayMetrics.heightPixels.toFloat()
         )
     }
 
+    @Synchronized
     fun swipe(
         x1: Float,
         y1: Float,
@@ -59,7 +54,7 @@ class BotAccessibilityService : AccessibilityService() {
             .addStroke(
                 GestureDescription.StrokeDescription(
                     path,
-                    0,
+                    0L,
                     duration.coerceIn(80L, 500L)
                 )
             )
