@@ -34,7 +34,7 @@ object GameDecisionEngine {
         val height = frame.screenHeight
 
         if (height <= 0) {
-            return fallbackDecision(frame, now)
+            return fallbackDecision(frame)
         }
 
         val playerY = height * PLAYER_POSITION
@@ -83,8 +83,7 @@ object GameDecisionEngine {
                 reading.goldNear -
                 hazards.filter { it.lane == lane }
                     .sumOf {
-                        (1f / (timeToPlayer(it) + 0.2f))
-                            .toDouble()
+                        (1f / (timeToPlayer(it) + 0.2f)).toDouble()
                     }.toFloat()
             } ?: return BotMove.NONE
 
@@ -99,23 +98,30 @@ object GameDecisionEngine {
             }
         }
 
-        val nearbyBarrier = currentDanger.any {
-            it.kind == ObjectKind.BARRIER_LIKE &&
+        val nearbyJumpBarrier = currentDanger.any {
+            it.kind == ObjectKind.JUMP_BARRIER &&
             timeToPlayer(it) in 0f..0.85f
         }
 
-        if (nearbyBarrier) {
+        if (nearbyJumpBarrier) {
             lastMoveTime = now
             return BotMove.JUMP
+        }
+
+        val nearbySlideBarrier = currentDanger.any {
+            it.kind == ObjectKind.SLIDE_BARRIER &&
+            timeToPlayer(it) in 0f..0.85f
+        }
+
+        if (nearbySlideBarrier) {
+            lastMoveTime = now
+            return BotMove.SLIDE
         }
 
         return BotMove.NONE
     }
 
-    private fun fallbackDecision(
-        frame: ScanFrame,
-        now: Long
-    ): BotMove {
+    private fun fallbackDecision(frame: ScanFrame): BotMove {
 
         val current = frame.lanes[currentLane]
 
@@ -143,7 +149,7 @@ object GameDecisionEngine {
 
         val oldLane = currentLane
         currentLane = safest
-        lastMoveTime = now
+        lastMoveTime = System.currentTimeMillis()
 
         return if (safest < oldLane) {
             BotMove.LEFT
