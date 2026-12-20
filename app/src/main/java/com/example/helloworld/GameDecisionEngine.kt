@@ -20,6 +20,7 @@ object GameDecisionEngine {
 
     @Synchronized
     fun decide(frame: ScanFrame): BotMove {
+
         val now = System.currentTimeMillis()
 
         if (now - lastMoveTime < COOLDOWN_MS) {
@@ -44,18 +45,28 @@ object GameDecisionEngine {
 
         val candidates = listOf(oldLane - 1, oldLane + 1)
             .filter { it in 0..2 }
-            .filter {
-                frame.lanes[it].redNear <= DANGER_THRESHOLD &&
-                frame.lanes[it].redMid <= MID_DANGER_THRESHOLD
+            .filter { lane ->
+                val reading = frame.lanes[lane]
+
+                reading.redNear <= DANGER_THRESHOLD &&
+                reading.redMid <= MID_DANGER_THRESHOLD
             }
 
         if (candidates.isEmpty()) {
             return BotMove.NONE
         }
 
-        val safest = candidates.minByOrNull {
-            frame.lanes[it].redNear +
-            frame.lanes[it].redMid
+        val safest = candidates.maxByOrNull { lane ->
+            val reading = frame.lanes[lane]
+
+            val hazard =
+                reading.redNear * 1.5f + reading.redMid
+
+            val coins =
+                reading.goldMid * 0.3f +
+                reading.goldNear * 0.1f
+
+            -hazard + coins
         } ?: return BotMove.NONE
 
         currentLane = safest
