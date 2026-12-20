@@ -20,6 +20,7 @@ class ScreenCaptureService : Service() {
     private var projection: MediaProjection? = null
     private var display: VirtualDisplay? = null
     private var reader: ImageReader? = null
+    private var frameCounter = 0
     private var thread: HandlerThread? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
