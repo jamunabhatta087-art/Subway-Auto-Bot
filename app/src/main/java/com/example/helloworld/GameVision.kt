@@ -3,6 +3,24 @@ package com.example.helloworld
 
 import android.graphics.Color
 import android.media.Image
+import kotlin.math.abs
+
+enum class ObjectKind {
+    COIN,
+    TRAIN_LIKE,
+    BARRIER_LIKE,
+    UNKNOWN_HAZARD
+}
+
+data class DetectedObject(
+    val kind: ObjectKind,
+    val lane: Int,
+    val centerX: Int,
+    val centerY: Int,
+    val width: Int,
+    val height: Int,
+    val area: Int
+)
 
 data class LaneReading(
     val goldFar: Float,
@@ -14,7 +32,8 @@ data class LaneReading(
 )
 
 data class ScanFrame(
-    val lanes: List<LaneReading>
+    val lanes: List<LaneReading>,
+    val objects: List<DetectedObject> = emptyList()
 )
 
 object GameVision {
@@ -27,14 +46,27 @@ object GameVision {
     @Volatile
     var lastReport = "Waiting for game screen"
 
+    private const val STEP = 6
+
     fun analyze(image: Image) {
+
         val plane = image.planes[0]
         val buffer = plane.buffer.duplicate()
 
         val width = image.width
         val height = image.height
+
         val rowStride = plane.rowStride
         val pixelStride = plane.pixelStride
+
+        val startY = (height * 0.32f).toInt()
+        val endY = (height * 0.88f).toInt()
+
+        val rows = (endY - startY + STEP - 1) / STEP
+        val cols = (width + STEP - 1) / STEP
+
+        val goldMask = Array(rows) { BooleanArray(cols) }
+        val hazardMask = Array(rows) { BooleanArray(cols) }
 
         val gold = Array(3) { IntArray(3) }
         val hazards = Array(3) { IntArray(3) }
@@ -42,16 +74,15 @@ object GameVision {
 
         val hsv = FloatArray(3)
 
-        for (y in (height * 0.32f).toInt() until
-                (height * 0.88f).toInt() step 5) {
+        for (row in 0 until rows) {
+
+            val y = startY + row * STEP
 
             val progress = (
                 (y.toFloat() / height - 0.36f) / 0.58f
             ).coerceIn(0f, 1f)
 
             val spread = width * 0.34f * progress
-            val radius = (spread * 0.23f)
-                .toInt().coerceAtLeast(8)
 
             val zone = when {
                 y < height * 0.50f -> 0
@@ -59,47 +90,185 @@ object GameVision {
                 else -> 2
             }
 
-            for (lane in 0..2) {
-                val center = (
-                    width * 0.5f + (lane - 1) * spread
-                ).toInt()
+            for (col in 0 until cols) {
 
-                val startX = (center - radius).coerceAtLeast(0)
-                val endX = (center + radius).coerceAtMost(width - 1)
+                val x = col * STEP
 
-                for (x in startX..endX step 5) {
-                    val index = y * rowStride + x * pixelStride
+                if (x >= width) continue
 
-                    if (index + 2 >= buffer.limit()) continue
+                val index = y * rowStride + x * pixelStride
 
-                    val r = buffer.get(index).toInt() and 255
-                    val g = buffer.get(index + 1).toInt() and 255
-                    val b = buffer.get(index + 2).toInt() and 255
+                if (index + 2 >= buffer.limit()) continue
 
-                    Color.RGBToHSV(r, g, b, hsv)
+                val r = buffer.get(index).toInt() and 255
+                val g = buffer.get(index + 1).toInt() and 255
+                val b = buffer.get(index + 2).toInt() and 255
 
-                    samples[lane][zone]++
+                Color.RGBToHSV(r, g, b, hsv)
 
-                    val hue = hsv[0]
-                    val saturation = hsv[1]
-                    val value = hsv[2]
+                val hue = hsv[0]
+                val saturation = hsv[1]
+                val value = hsv[2]
 
-                    if (hue in 38f..60f &&
-                        saturation > 0.40f &&
-                        value > 0.45f
-                    ) {
-                        gold[lane][zone]++
+                val isGold =
+                    hue in 38f..60f &&
+                    saturation > 0.40f &&
+                    value > 0.45f
+
+                val isHazard =
+                    (hue < 35f || hue > 345f) &&
+                    saturation > 0.45f &&
+                    value > 0.30f
+
+                goldMask[row][col] = isGold
+                hazardMask[row][col] = isHazard
+
+                var nearestLane = 0
+                var nearestDistance = Float.MAX_VALUE
+
+                for (lane in 0..2) {
+
+                    val center =
+                        width * 0.5f + (lane - 1) * spread
+
+                    val distance = abs(x - center)
+
+                    if (distance < nearestDistance) {
+                        nearestDistance = distance
+                        nearestLane = lane
                     }
+                }
 
-                    if ((hue < 35f || hue > 345f) &&
-                        saturation > 0.45f &&
-                        value > 0.30f
-                    ) {
-                        hazards[lane][zone]++
-                    }
+                val radius = (spread * 0.38f).coerceAtLeast(12f)
+
+                if (nearestDistance <= radius) {
+                    samples[nearestLane][zone]++
+
+                    if (isGold) gold[nearestLane][zone]++
+                    if (isHazard) hazards[nearestLane][zone]++
                 }
             }
         }
+
+        val detected = mutableListOf<DetectedObject>()
+
+        fun findObjects(
+            mask: Array<BooleanArray>,
+            isCoin: Boolean
+        ) {
+
+            val visited = Array(rows) { BooleanArray(cols) }
+
+            for (row in 0 until rows) {
+                for (col in 0 until cols) {
+
+                    if (!mask[row][col] || visited[row][col]) continue
+
+                    val queue = ArrayDeque<Pair<Int, Int>>()
+
+                    queue.add(row to col)
+                    visited[row][col] = true
+
+                    var minRow = row
+                    var maxRow = row
+                    var minCol = col
+                    var maxCol = col
+                    var area = 0
+
+                    while (queue.isNotEmpty()) {
+
+                        val (r, c) = queue.removeFirst()
+                        area++
+
+                        minRow = minOf(minRow, r)
+                        maxRow = maxOf(maxRow, r)
+                        minCol = minOf(minCol, c)
+                        maxCol = maxOf(maxCol, c)
+
+                        for (dr in -1..1) {
+                            for (dc in -1..1) {
+
+                                if (dr == 0 && dc == 0) continue
+
+                                val nr = r + dr
+                                val nc = c + dc
+
+                                if (nr !in 0 until rows ||
+                                    nc !in 0 until cols) continue
+
+                                if (!visited[nr][nc] &&
+                                    mask[nr][nc]
+                                ) {
+                                    visited[nr][nc] = true
+                                    queue.add(nr to nc)
+                                }
+                            }
+                        }
+                    }
+
+                    if (area < 3) continue
+
+                    val objectWidth =
+                        (maxCol - minCol + 1) * STEP
+
+                    val objectHeight =
+                        (maxRow - minRow + 1) * STEP
+
+                    val centerX =
+                        ((minCol + maxCol) / 2) * STEP
+
+                    val centerY =
+                        startY + ((minRow + maxRow) / 2) * STEP
+
+                    val progress = (
+                        (centerY.toFloat() / height - 0.36f) / 0.58f
+                    ).coerceIn(0f, 1f)
+
+                    val spread = width * 0.34f * progress
+
+                    val lane = (0..2).minByOrNull {
+                        abs(
+                            centerX -
+                            (width * 0.5f + (it - 1) * spread)
+                        )
+                    } ?: 1
+
+                    val kind = if (isCoin) {
+                        ObjectKind.COIN
+                    } else {
+                        val aspect =
+                            objectWidth.toFloat() /
+                            objectHeight.coerceAtLeast(1)
+
+                        when {
+                            aspect >= 2.2f ->
+                                ObjectKind.BARRIER_LIKE
+
+                            objectHeight >= objectWidth * 1.2f ->
+                                ObjectKind.TRAIN_LIKE
+
+                            else ->
+                                ObjectKind.UNKNOWN_HAZARD
+                        }
+                    }
+
+                    detected.add(
+                        DetectedObject(
+                            kind,
+                            lane,
+                            centerX,
+                            centerY,
+                            objectWidth,
+                            objectHeight,
+                            area
+                        )
+                    )
+                }
+            }
+        }
+
+        findObjects(goldMask, true)
+        findObjects(hazardMask, false)
 
         fun ratio(count: Int, total: Int): Float {
             return if (total == 0) 0f
@@ -117,11 +286,11 @@ object GameVision {
             )
         }
 
-        latest = ScanFrame(readings)
+        latest = ScanFrame(readings, detected)
 
         val names = listOf("LEFT", "MIDDLE", "RIGHT")
 
-        lastReport = readings.mapIndexed { index, reading ->
+        val laneReport = readings.mapIndexed { index, reading ->
             "${names[index]}\n" +
             "Hazard: F ${"%.2f".format(reading.redFar)} " +
             "M ${"%.2f".format(reading.redMid)} " +
@@ -129,6 +298,18 @@ object GameVision {
             "Coins: F ${"%.2f".format(reading.goldFar)} " +
             "M ${"%.2f".format(reading.goldMid)} " +
             "N ${"%.2f".format(reading.goldNear)}"
-        }.joinToString("\n\n")
+        }
+
+        val objectReport = detected
+            .take(12)
+            .joinToString("\n") {
+                "${it.kind} | Lane ${it.lane + 1} | Y ${it.centerY}"
+            }
+
+        lastReport =
+            laneReport.joinToString("\n\n") +
+            "\n\nOBJECTS:\n" +
+            if (objectReport.isEmpty()) "No objects detected"
+            else objectReport
     }
 }
