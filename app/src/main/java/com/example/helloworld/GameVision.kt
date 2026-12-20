@@ -43,7 +43,7 @@ object GameVision {
         val hsv = FloatArray(3)
 
         for (y in (height * 0.32f).toInt() until
-                (height * 0.88f).toInt() step 6) {
+                (height * 0.88f).toInt() step 5) {
 
             val progress = (
                 (y.toFloat() / height - 0.36f) / 0.58f
@@ -60,7 +60,6 @@ object GameVision {
             }
 
             for (lane in 0..2) {
-
                 val center = (
                     width * 0.5f + (lane - 1) * spread
                 ).toInt()
@@ -68,8 +67,7 @@ object GameVision {
                 val startX = (center - radius).coerceAtLeast(0)
                 val endX = (center + radius).coerceAtMost(width - 1)
 
-                for (x in startX..endX step 6) {
-
+                for (x in startX..endX step 5) {
                     val index = y * rowStride + x * pixelStride
 
                     if (index + 2 >= buffer.limit()) continue
@@ -86,7 +84,6 @@ object GameVision {
                     val saturation = hsv[1]
                     val value = hsv[2]
 
-                    // Gold/yellow coin-like colours
                     if (hue in 38f..60f &&
                         saturation > 0.40f &&
                         value > 0.45f
@@ -94,7 +91,6 @@ object GameVision {
                         gold[lane][zone]++
                     }
 
-                    // Red/orange obstacle-like colours
                     if ((hue < 35f || hue > 345f) &&
                         saturation > 0.45f &&
                         value > 0.30f
